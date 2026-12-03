@@ -354,7 +354,7 @@ p.sig{text-align:right;margin-top:1.1em}
   </div>
   </div>
 
-  <footer><div id="footseal"></div><button class="reset" id="reset">重新開始・回到第一天</button><br><button class="reset" id="realdate" hidden>改回真實日期</button></footer>
+  <footer><div id="footseal"></div><button class="reset" id="reset">重新開始・回到第一天</button></footer>
 </div>
 
 <div class="stage" id="stage"><button class="envclose" id="envclose" aria-label="不拆，收回信件">✕</button>
@@ -418,12 +418,13 @@ const SPOTS = [
 const $ = id => document.getElementById(id);
 let preview = location.hash === '#preview';
 const unlockAt = d => new Date(YEAR, 11, d, 0, 0, 0).getTime();
-const START_KEY = 'mizhou-advent-2026-start';
-let memStart; const getStart = () => { if (memStart !== undefined) return memStart; try { const v = localStorage.getItem(START_KEY); return v ? +v : null; } catch(e){ return null; } };
-const midnight = t => { const x = new Date(t); x.setHours(0,0,0,0); return x.getTime(); };
-/* 按過「重新開始」後：從那天起算第一天，之後每過一個午夜亮一盞 */
-const nowV = () => { const st = getStart(); return st == null ? Date.now() : unlockAt(1) + (Date.now() - st); };
-const isOpen = d => preview || nowV() >= unlockAt(d);
+const REPLAY_KEY = 'mizhou-advent-2026-replay';
+/* 重看模式：按「重新開始」後，從第一盞亮起，讀完一封才亮下一盞，最多到今天 */
+let memReplay; const getReplay = () => { if (memReplay !== undefined) return memReplay; try { return localStorage.getItem(REPLAY_KEY) === '1'; } catch(e){ return false; } };
+try { localStorage.removeItem('mizhou-advent-2026-start'); } catch(e){}
+const nowV = () => Date.now();
+const dateOpen = d => preview || Date.now() >= unlockAt(d);
+const isOpen = d => dateOpen(d) && (!getReplay() || d === 1 || getRead().has(d-1));
 const KEY = 'mizhou-advent-2026-read';
 const memRead = new Set();   /* 瀏覽器不讓存資料時，至少這次打開的期間記得 */
 const getRead = () => { let s; try { s = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch(e){ s = new Set(); } memRead.forEach(d => s.add(d)); return s; };
@@ -539,7 +540,7 @@ function renderLamps(force){
   const sig = SPOTS.map(s => (isOpen(s.day)?1:0) + (read.has(s.day)?'r':'')).join('');
   if (sig === lastSig && !force) return; lastSig = sig;
   SPOTS.forEach(s => {
-    const o = isOpen(s.day), today = now.getFullYear()===YEAR && now.getMonth()===11 && now.getDate()===s.day;
+    const o = isOpen(s.day), today = getReplay() ? (o && !read.has(s.day) && !isOpen(s.day+1)) : (now.getFullYear()===YEAR && now.getMonth()===11 && now.getDate()===s.day);
     s.lamp.className = 'lamp ' + (o ? 'open' : 'locked') + (o && read.has(s.day) ? ' read' : '') + (o && today && !read.has(s.day) ? ' today' : '');
     s.lamp.setAttribute('aria-label', o ? `灰曜季第${CN[s.day]}日的信` : `灰曜季第${CN[s.day]}日，尚未亮起`);
     s.glow.classList.toggle('on', o);
@@ -550,7 +551,7 @@ function renderLamps(force){
   updateProgress(read);
 }
 function updateProgress(read){
-  const n = SPOTS.filter(s => read.has(s.day)).length;
+  const n = SPOTS.filter(s => read.has(s.day) && dateOpen(s.day)).length;
   $('plabel').innerHTML = liHTML('二十五封　已拆') + `<b>${liHTML(n ? cnNum(n) : '零')}</b>` + liHTML('封');
   const f = $('pfill'); f.style.width = (n/25*100) + '%'; f.classList.toggle('zero', n === 0);
   const T = $('pticks');
@@ -569,6 +570,7 @@ const pad = n => String(n).padStart(2,'0');
 function tick(){
   renderLamps();
   const next = SPOTS.find(s => !isOpen(s.day));
+  if (next && dateOpen(next.day)){ $('count').innerHTML = `${liHTML('拆開第' + CN[next.day-1] + '日的信')}<br><b>${liHTML('下一盞燈就會亮起')}</b>`; return; }
   if (!next){ $('count').innerHTML = liHTML('聖誕快樂，小兔兒。整座彌洲都為妳亮著。'); return; }
   let ms = Math.max(0, unlockAt(next.day) - nowV());
   const t = Math.floor(ms/1000), dd = Math.floor(t/86400), h = Math.floor(t%86400/3600), m = Math.floor(t%3600/60), s = t%60;
@@ -911,20 +913,17 @@ if (matchMedia('(hover: hover)').matches){
   r.addEventListener('click', () => {
     if (!r.classList.contains('arm')){ r.classList.add('arm'); r.textContent = '再點一次確認，所有紀錄會清除'; clearTimeout(armT);
       armT = setTimeout(()=>{ r.classList.remove('arm'); r.textContent = '重新開始・回到第一天'; }, 3500); return; }
-    memStart = midnight(Date.now()); memRead.clear(); preview = false;
-    try { localStorage.removeItem(KEY); localStorage.setItem(START_KEY, String(memStart)); } catch(e){}
+    memReplay = true; memRead.clear(); preview = false;
+    try { localStorage.removeItem(KEY); localStorage.setItem(REPLAY_KEY, '1'); } catch(e){}
     clearTimeout(armT); r.classList.remove('arm'); r.textContent = '已回到第一天 ✦';
     setTimeout(()=>{ r.textContent = '重新開始・回到第一天'; }, 2500);
-    refresh(); real.hidden = false;
+    refresh();
   });
-  const real = $('realdate');
   const refresh = () => {
     try { history.replaceState(null, '', location.href.split('#')[0]); } catch(e){}
     mapwrap.classList.remove('alllit'); document.querySelectorAll('.wave').forEach(e=>e.classList.remove('wave'));
     lastSig = ''; renderLamps(true); tick(); window.scrollTo({top:0, behavior:'smooth'});
   };
-  if (getStart() != null) real.hidden = false;
-  real.addEventListener('click', () => { memStart = null; preview = false; try { localStorage.removeItem(START_KEY); } catch(e){} real.hidden = true; refresh(); });
 }
 
 /* ================= 晶塵 ================= */
