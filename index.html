@@ -789,7 +789,20 @@ const SAY = {
 };
 function castNotYet(d){
   const s = SPOTS[d-1]; s.lamp.classList.remove('blink'); void s.lamp.offsetWidth; s.lamp.classList.add('blink');
+  let who, t;
+  do { who = Math.random() < .5 ? 'mi' : 'fan'; t = SAY[who][Math.floor(Math.random()*SAY[who].length)]; } while (t === lastSay);
+  lastSay = t; t = t.replace('{d}', CN[d]);
+  ['mi','fan'].forEach(k => $('bub-'+k).classList.remove('show'));
+  const b = $('bub-'+who); b.textContent = '';
+  [...t].forEach((ch,i) => {
+    if (ch === '|'){ b.appendChild(el('span','br')); return; }
+    const sp = el('span','c',ch);
+    if (who === 'fan') sp.style.transform = `rotate(${(((i*37+d*11)%70)/10-3.5).toFixed(1)}deg)`;
+    b.appendChild(sp);
+  });
+  void b.offsetWidth; b.classList.add('show');
   castPose(2, 2600);
+  clearTimeout(bubT); bubT = setTimeout(() => b.classList.remove('show'), 2600);
 }
 /* 電腦：滑鼠移到亮著的建築 → 期待 */
 if (matchMedia('(hover: hover)').matches){
