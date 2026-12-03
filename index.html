@@ -304,6 +304,14 @@ p.sig{text-align:right;margin-top:1.1em}
 .sheet.gold{box-shadow:none}
 .sheet.gold::before{box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 0 0 2px var(--gold),inset 0 0 0 7px var(--paper),inset 0 0 0 8px rgba(201,162,74,.7)}
 @keyframes rise{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+
+/* iPhone Safari：非按鈕元素要標記成可點才會觸發點擊 */
+.stage.on{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stage .env{cursor:pointer}
+.envclose{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;
+  border:1px solid rgba(201,162,74,.55);background:rgba(10,12,24,.6);color:#e9d6a1;font-size:18px;line-height:1;
+  display:none;align-items:center;justify-content:center;cursor:pointer;z-index:5}
+.stage.on .envclose{display:flex}
 </style>
 </head>
 <body>
@@ -349,7 +357,7 @@ p.sig{text-align:right;margin-top:1.1em}
   <footer><div id="footseal"></div><button class="reset" id="reset">重新開始・回到第一天</button><br><button class="reset" id="realdate" hidden>改回真實日期</button></footer>
 </div>
 
-<div class="stage" id="stage">
+<div class="stage" id="stage"><button class="envclose" id="envclose" aria-label="不拆，收回信件">✕</button>
   <div class="rift" id="rift"></div>
   <div class="box" id="box"><div class="shine"></div><div class="body"></div><div class="lid"><span>彌洲歲末・二十五夜融雪尋糖曆</span></div></div>
   <div class="env" id="env">
@@ -636,11 +644,14 @@ async function clickLamp(d){
     env.classList.add('show');
     await flyOut(env, p, 820);
   }
-  envStep = 'front'; showHint('輕點信封翻到背面'); busy = false;
+  lastP = p; envStep = 'front'; showHint('輕點信封翻面・點空白處收回'); busy = false;
 }
+let lastP = null;
 env.addEventListener('click', async e => {
+  e.stopPropagation();
   if (busy) return;
-  if (envStep === 'front'){ env.classList.add('flipped'); envStep = 'back'; showHint(''); await wait(700); showHint('輕點火漆拆信'); return; }
+  if (envStep === 'front'){ env.classList.add('flipped'); envStep = 'back'; showHint(''); await wait(700); if (envStep === 'back') showHint('輕點火漆拆信・點信封翻回正面'); return; }
+  if (envStep === 'back' && !e.target.closest('#wax')){ env.classList.remove('flipped'); envStep = 'front'; showHint(''); await wait(700); if (envStep === 'front') showHint('輕點信封翻面・點空白處收回'); return; }
   if (envStep === 'back' && e.target.closest('#wax')){
     busy = true; envStep = ''; showHint('');
     $('wax').classList.add('cracked'); await wait(380);
@@ -709,9 +720,22 @@ async function closeReader(){
   renderLamps(true); castPose(1, 1400);
   await wait(500); busy = false;
 }
+/* 點信封以外的地方：不拆信，原路收回裂縫 */
+async function retractEnv(){
+  if (busy || !envStep) return;
+  busy = true; const step = envStep; envStep = ''; showHint('');
+  if (step === 'back'){ env.classList.remove('flipped'); await wait(650); }
+  box.getAnimations().forEach(a=>a.cancel()); box.classList.remove('show','opened');
+  await flyIn(env, lastP || spotXY(current), 600);
+  rift.classList.remove('open'); env.classList.remove('show'); env.getAnimations().forEach(a=>a.cancel()); env.style.zIndex = '';
+  mapwrap.style.transform = ''; stage.classList.remove('on'); document.body.classList.remove('lock');
+  castPose(0); await wait(350); busy = false;
+}
+stage.addEventListener('click', e => { if (e.target.closest('#env') || e.target.closest('#envclose')) return; retractEnv(); });
+$('envclose').addEventListener('click', e => { e.stopPropagation(); retractEnv(); });
 $('keep').addEventListener('click', closeReader);
 $('close').addEventListener('click', closeReader);
-document.addEventListener('keydown', e => { if (e.key === 'Escape'){ if ($('gift').classList.contains('show')) $('gift').classList.remove('show'); else closeReader(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ if ($('gift').classList.contains('show')) $('gift').classList.remove('show'); else if (envStep && !busy) retractEnv(); else closeReader(); } });
 
 /* ================= 12/25 ================= */
 async function christmasWave(){
