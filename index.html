@@ -419,6 +419,10 @@ const PLACES = ['斷脊崖・暗渠重柵','北坡礦場','硬岩地窖','地熱
   '議事長桌','南門','星磁育蟲石槽','獨立羊圈','牛鹿獸欄','鍛造台','大食堂','南側石牆','蓄水塔','鳴石溪・固定魚網',
   '多人宿舍','硬岩大倉庫','岩穴釀造室','晶鏡哨塔','核心小屋・內室'];
 
+/* 每天用哪一張郵票：配合當天的地點或信裡提到的東西（第 25 天繩結不動） */
+const STAMP_OF = [16,2,3,4,21,20,7,8,23,10,11,12,13,14,15,6,17,5,9,18,1,22,19,24,25];
+const stampOf = d => STAMPS[STAMP_OF[d-1]-1];
+
 /* ================= 工具 ================= */
 const $ = id => document.getElementById(id);
 let preview = location.hash === '#preview';
@@ -595,7 +599,7 @@ let current = 0, busy = false, envStep = '';
 function spotXY(d){ const s = SPOTS[d-1], r = mapwrap.getBoundingClientRect(); return {x: r.left + r.width*s.x/100, y: r.top + r.height*s.y/100}; }
 function showHint(t){ hint.textContent = t; hint.classList.toggle('show', !!t); }
 function buildFront(d){
-  $('front').innerHTML = `<div class="st"><span class="stamp"><img alt="" src="${STAMPS[d-1]}"></span></div>
+  $('front').innerHTML = `<div class="st"><span class="stamp"><img alt="" src="${stampOf(d)}"></span></div>
     <div class="pm2">${baseSealSVG()}</div><div class="addr">彌洲・${PLACES[d-1]}</div><div class="frame"></div>
     <div class="to">兔彌<small>親啓</small></div><div class="from">渚瀰　渚汎<b>　緘</b></div><div class="day">${liHTML("灰曜 " + CN[d])}</div>`;
   const wax = $('wax'); wax.classList.remove('cracked');
@@ -674,7 +678,7 @@ function sheetEl(day, sh, first){
   box.insertAdjacentHTML('beforeend', FLAKE.replace('class="flake"','class="flake tl"') + FLAKE.replace('class="flake"','class="flake br"'));
   if (first){
     const c = el('div','corner');
-    c.innerHTML = `<span class="stamp"><img alt="" src="${STAMPS[day-1]}"></span>${baseSealSVG()}`;
+    c.innerHTML = `<span class="stamp"><img alt="" src="${stampOf(day)}"></span>${baseSealSVG()}`;
     box.appendChild(c);
   }
   const who = el('div','who');
