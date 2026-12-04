@@ -69,7 +69,7 @@ hr{border:0;border-top:1px dashed var(--line);margin:16px 0 4px}
   <select id="pose"><option value="0">平常</option><option value="1">期待（開心）</option><option value="2">還沒到（鬥嘴）</option><option value="r">每張隨機</option><option value="none">不放人物</option></select>
   <label class="chk"><input type="checkbox" id="indent"> 段落首行空兩格</label>
   <label class="chk"><input type="checkbox" id="room" checked> 水彩小屋背景</label>
-  <label class="chk"><input type="checkbox" id="num" checked> 劇情卡顯示頁碼</label>
+  <label class="chk"><input type="checkbox" id="num"> 劇情卡顯示頁碼</label>
   <div class="btns">
     <button id="share">存到相簿／分享</button>
     <button class="ghost" id="dl">下載圖檔</button>
@@ -287,10 +287,7 @@ function drawLetter(x, c, n, H){
     put(x, ly, cx - dw/2 + dw*0.74 - tw2, top - th2 - 2, tw2, .28);
   }
   if (cast) twins(x, k, cx - dw/2 - W*0.045, cx + dw/2 + W*0.035, Math.min(H - 14, cy + dh/2 + H*0.07), W*0.74);
-  if (c.parts > 1){
-    x.font = `24px ${FONTS.serif}`; x.textAlign = 'center'; x.fillStyle = 'rgba(80,55,35,.65)';
-    x.fillText(`— ${c.part} / ${c.parts} —`, W/2, Math.min(H - 24, top + dh + 44)); x.textAlign = 'left';
-  }
+
 }
 
 /* ---------- 全部輸出 ---------- */
