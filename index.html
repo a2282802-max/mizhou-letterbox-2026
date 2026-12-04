@@ -977,13 +977,26 @@ function schedule(){
     nextT += len*BEAT; idx = (idx+1) % SONG.length;
   }
 }
+/* 背景音樂：柴可夫斯基《四季》十二月・聖誕節（Gregor Quendel 演奏，Pixabay）。
+   找不到音檔時（例如單獨打開 HTML），改用合成音樂盒 */
+const bgm = new Audio('bgm.mp3'); bgm.loop = true; bgm.preload = 'none'; bgm.volume = .55;
+let useSynth = false;
+bgm.addEventListener('error', () => { useSynth = true; });
+const setBtn = () => { $('music').classList.toggle('on', playing); $('music').setAttribute('aria-label', playing ? '暫停音樂' : '播放音樂'); };
+async function synthToggle(){
+  if (!ac){ ac = new (window.AudioContext||window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .3;
+    const v = makeVerb(), wet = ac.createGain(); wet.gain.value = .1; master.connect(ac.destination); master.connect(v); v.connect(wet); wet.connect(ac.destination); }
+  if (playing){ clearInterval(timer); playing = false; await ac.suspend(); }
+  else { await ac.resume(); nextT = ac.currentTime + .1; idx = 0; timer = setInterval(schedule, 100); schedule(); playing = true; }
+}
 $('music').addEventListener('click', async () => {
   try{
-    if (!ac){ ac = new (window.AudioContext||window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .3;
-      const v = makeVerb(), wet = ac.createGain(); wet.gain.value = .1; master.connect(ac.destination); master.connect(v); v.connect(wet); wet.connect(ac.destination); }
-    if (playing){ clearInterval(timer); playing = false; await ac.suspend(); }
-    else { await ac.resume(); nextT = ac.currentTime + .1; idx = 0; timer = setInterval(schedule, 100); schedule(); playing = true; }
-    $('music').classList.toggle('on', playing); $('music').setAttribute('aria-label', playing ? '暫停音樂盒' : '播放音樂盒');
+    if (!useSynth){
+      if (playing){ bgm.pause(); playing = false; }
+      else { try { await bgm.play(); playing = true; } catch(e){ useSynth = true; } }
+    }
+    if (useSynth) await synthToggle();
+    setBtn();
   }catch(e){}
 });
 }
