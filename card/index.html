@@ -56,14 +56,13 @@ button.ghost{background:#efe6d6;color:var(--ink)}
   <label for="pose">三人的表情</label>
   <select id="pose"><option value="0">平常</option><option value="1">期待（開心）</option><option value="2">還沒到（鬥嘴）</option><option value="r">每張隨機</option><option value="none">不放人物</option></select>
   <label class="chk"><input type="checkbox" id="room" checked> 水彩小屋背景</label>
-  <label class="chk"><input type="checkbox" id="snow" checked> 飄雪</label>
   <label class="chk"><input type="checkbox" id="num" checked> 顯示頁碼</label>
   <div class="btns">
     <button id="share">存到相簿／分享</button>
     <button class="ghost" id="dl">下載圖檔</button>
   </div>
   <div class="info" id="info"></div>
-  <div class="tip">手機：按「存到相簿／分享」選「儲存影像」。如果沒有反應，長按下方每一張圖也可以存。<br>電腦：按「下載圖檔」會一張一張下載。</div>
+  <div class="tip">手機：按「存到相簿／分享」→「儲存 N 張影像」，相簿會照 01、02、03 的順序排好。<br>電腦：按「下載圖檔」，檔名每次都不同，同一批會依序編號。</div>
 </section>
 <section>
   <div class="pages" id="pages"></div>
@@ -82,7 +81,7 @@ const FONTS = {
 };
 const HEAD_BAN = '，。、；：！？）」』〉》】…—～,.;:!?)]}%';
 const TAIL_BAN = '（「『〈《【([{';
-let pngs = [];
+let pngs = [], canv = [];
 
 function loadImg(img){ return img.complete && img.naturalWidth ? Promise.resolve() : new Promise(r => img.onload = r); }
 
@@ -145,7 +144,7 @@ async function render(){
   }
   if (!items.length) pages[0] = [];
   /* 畫 */
-  pngs = []; const box = $('pages'); box.textContent = '';
+  pngs = []; canv = []; const box = $('pages'); box.textContent = '';
   const N = pages.length;
   for (let p = 0; p < N; p++){
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -161,14 +160,6 @@ async function render(){
       const g = x.createRadialGradient(W/2, H*0.52, 50, W/2, H*0.52, Math.max(W,H)*0.62);
       g.addColorStop(0,'rgba(246,238,224,1)'); g.addColorStop(1,'rgba(255,255,255,1)');
       x.fillStyle = g; x.fillRect(0,0,W,H);
-    }
-    if ($('snow').checked){
-      let seed = 7 + p*131; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
-      for (let k = 0; k < 70; k++){
-        const fx = rnd()*W, fy = rnd()*H, fr = 2 + rnd()*4.5;
-        x.beginPath(); x.arc(fx, fy, fr, 0, 6.283);
-        x.fillStyle = `rgba(${150+rnd()*40|0},${170+rnd()*30|0},${205+rnd()*30|0},${(.35+rnd()*.4).toFixed(2)})`; x.fill();
-      }
     }
     x.save(); x.shadowColor = 'rgba(60,40,30,.28)'; x.shadowBlur = 24; x.shadowOffsetY = 10;
     x.drawImage($('scrollimg'), sx, sy, sw, sh); x.restore();
@@ -203,7 +194,7 @@ async function render(){
       x.font = `${Math.round(fs*0.7)}px ${font}`; x.textAlign = 'center'; x.fillStyle = 'rgba(80,55,35,.65)';
       x.fillText(`— ${p+1} / ${N} —`, px + pw/2, py + ph - pad*0.9 - fs*0.7); x.textAlign = 'left';
     }
-    const url = c.toDataURL('image/png'); pngs.push(url);
+    canv.push(c); const url = c.toDataURL('image/jpeg', .92); pngs.push(url);
     const d = document.createElement('div'); d.className = 'pg';
     d.innerHTML = `<img alt="第${p+1}張" src="${url}"><small>第 ${p+1} / ${N} 張</small>`;
     box.appendChild(d);
@@ -213,22 +204,48 @@ async function render(){
 
 let t; const later = () => { clearTimeout(t); t = setTimeout(render, 250); };
 ['txt','title'].forEach(id => $(id).addEventListener('input', later));
-['ratio','font','size','lh','indent','pose','room','snow','num'].forEach(id => $(id).addEventListener('input', later));
+['ratio','font','size','lh','indent','pose','room','num'].forEach(id => $(id).addEventListener('input', later));
 try { const s = localStorage.getItem('mizhou-card-text'); if (s) $('txt').value = s; } catch(e){}
 $('txt').addEventListener('input', () => { try { localStorage.setItem('mizhou-card-text', $('txt').value); } catch(e){} });
 
-const name = i => `彌洲劇情_${String(i+1).padStart(2,'0')}.png`;
-async function toFiles(){ return Promise.all(pngs.map(async (u,i) => new File([await (await fetch(u)).blob()], name(i), {type:'image/png'}))); }
+/* 檔名：每次輸出都不同（時間戳），同一批依序 01、02、03…；
+   另外把拍攝時間寫進圖片（每張差一秒），手機相簿會照順序排好 */
+const pad2 = n => String(n).padStart(2,'0');
+const stamp = d => `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+function exifDate(d){ return `${d.getFullYear()}:${pad2(d.getMonth()+1)}:${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}\0`; }
+function exifSeg(dt){
+  const b = new Uint8Array(2+2+6+128); const v = new DataView(b.buffer); let o = 0;
+  v.setUint16(0,0xFFE1); v.setUint16(2, 2+6+128);
+  const E = 4; [0x45,0x78,0x69,0x66,0,0].forEach((c,i)=>b[E+i]=c);
+  const T = E+6; // TIFF start
+  b[T]=0x49;b[T+1]=0x49; v.setUint16(T+2,42,true); v.setUint32(T+4,8,true);
+  const ent = (off,tag,type,cnt,val) => { v.setUint16(T+off,tag,true); v.setUint16(T+off+2,type,true); v.setUint32(T+off+4,cnt,true); v.setUint32(T+off+8,val,true); };
+  v.setUint16(T+8,2,true); ent(10,0x0132,2,20,68); ent(22,0x8769,4,1,38); v.setUint32(T+34,0,true);
+  v.setUint16(T+38,2,true); ent(40,0x9003,2,20,88); ent(52,0x9004,2,20,108); v.setUint32(T+64,0,true);
+  [68,88,108].forEach(off => [...dt].forEach((c,i)=>b[T+off+i]=c.charCodeAt(0)));
+  return b;
+}
+async function makeFiles(){
+  const now = new Date(), id = stamp(now);
+  return Promise.all(canv.map(async (c,i) => {
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const seg = exifSeg(exifDate(new Date(now.getTime() + i*1000)));
+    const out = new Uint8Array(buf.length + seg.length); out.set(buf.subarray(0,2)); out.set(seg,2); out.set(buf.subarray(2), 2+seg.length);
+    return new File([out], `彌洲劇情_${id}_${pad2(i+1)}.jpg`, {type:'image/jpeg', lastModified: now.getTime() + i*1000});
+  }));
+}
 $('dl').addEventListener('click', async () => {
-  for (let i = 0; i < pngs.length; i++){ const a = document.createElement('a'); a.href = pngs[i]; a.download = name(i); document.body.appendChild(a); a.click(); a.remove(); await new Promise(r=>setTimeout(r,350)); }
+  const files = await makeFiles();
+  for (const f of files){ const u = URL.createObjectURL(f); const a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 4000); await new Promise(r=>setTimeout(r,400)); }
 });
 $('share').addEventListener('click', async () => {
-  if (!pngs.length) return;
+  if (!canv.length) return;
   try {
-    const files = await toFiles();
+    const files = await makeFiles();
     if (navigator.canShare && navigator.canShare({files})) { await navigator.share({files}); return; }
   } catch(e){ if (e && e.name === 'AbortError') return; }
-  $('info').textContent = '這個瀏覽器不支援直接分享，請長按下方每一張圖存到相簿。';
+  $('info').textContent = '這個瀏覽器不支援直接分享，請按「下載圖檔」，或長按每一張圖存到相簿。';
 });
 render();
 </script>
