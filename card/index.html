@@ -242,7 +242,7 @@ function drawStory(x, items, n, pageNo, pageTot, cfg){
 
 /* ---------- 信件卡 ---------- */
 /* 信紙上緣固定：cast 時上方留給趴著的兔彌 */
-function letterBox(H, cast){ const top = cast ? H*0.19 : H*0.08; return {maxW: W*(cast ? 0.62 : 0.72), maxH: H - top - H*(cast ? 0.09 : 0.08), top}; }
+function letterBox(H, cast){ const top = cast ? H*0.17 : H*0.08; return {maxW: W*(cast ? 0.62 : 0.72), maxH: H - top - H*(cast ? 0.09 : 0.08), top}; }
 function letterChunks(b, H){
   const cast = $('pose').value !== 'none';
   const img = b.img, iw = img.naturalWidth, ih = img.naturalHeight;
@@ -282,8 +282,9 @@ function drawLetter(x, c, n, H){
   tape(-dw/2 + 16, dh/2 + 4, 0.66); tape(dw/2 - 16, dh/2 + 4, -0.66);
   x.restore();
   if (cast && useLie){ /* 趴姿：手臂搭在信紙上緣 */
-    const tw2 = dw*0.40, th2 = tw2*ly.naturalHeight/ly.naturalWidth;
-    put(x, ly, cx - dw/2 + dw*0.74 - tw2, top - th2*0.93, tw2, .28);   /* 郵票左邊 */
+    const tw2 = dw*0.32, th2 = tw2*ly.naturalHeight/ly.naturalWidth;
+    /* 手臂只搭在信紙外圍的白邊上（上緣往外 12px 的範圍），任何一張都不會蓋到字；位置在郵票左邊 */
+    put(x, ly, cx - dw/2 + dw*0.74 - tw2, top - th2 - 2, tw2, .28);
   }
   if (cast) twins(x, k, cx - dw/2 - W*0.045, cx + dw/2 + W*0.035, Math.min(H - 14, cy + dh/2 + H*0.07), W*0.74);
   if (c.parts > 1){
